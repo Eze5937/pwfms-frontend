@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PWFMS Frontend</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section class="login-screen" id="loginScreen">
+      <form class="login-card" id="loginForm">
+        <div class="brand-line">
+          <span class="brand-mark">PW</span>
+          <div>
+            <p class="eyebrow">Pure Sachet Water Factory</p>
+            <h1>Factory Management</h1>
+          </div>
+        </div>
+
+        <label>
+          Backend API URL
+          <input id="apiUrl" placeholder="https://your-backend.onrender.com" required />
+        </label>
+
+        <div class="form-row">
+          <label>
+            Username
+            <input id="username" value="admin" autocomplete="username" required />
+          </label>
+          <label>
+            Password
+            <input id="password" type="password" value="1234" autocomplete="current-password" required />
+          </label>
+        </div>
+
+        <button class="primary-button" type="submit">Sign in</button>
+        <p class="login-hint">Demo users: admin, warehouse, sales, operator. Password: 1234.</p>
+        <p class="notice error" id="loginError" hidden></p>
+      </form>
+    </section>
+
+    <div class="app-shell" id="appShell" hidden>
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">PW</span>
+          <div>
+            <strong>PWFMS</strong>
+            <span id="apiBadge">API connected</span>
+          </div>
+        </div>
+
+        <nav class="nav-list" id="navList"></nav>
+
+        <div class="sidebar-footer">
+          <span>Signed in as</span>
+          <strong id="signedInUser">-</strong>
+          <span id="signedInRole">-</span>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <header class="topbar">
+          <button class="menu-button" id="menuButton" type="button">Menu</button>
+          <div>
+            <p class="eyebrow">Live Backend Testing</p>
+            <h1 id="pageTitle">Dashboard</h1>
+          </div>
+          <div class="topbar-actions">
+            <button class="ghost-button" id="refreshButton" type="button">Refresh</button>
+            <button class="ghost-button" id="logoutButton" type="button">Sign out</button>
+            <button class="primary-button" id="primaryActionButton" type="button">New record</button>
+          </div>
+        </header>
+
+        <section class="notice" id="notice" hidden></section>
+        <section class="view-root" id="viewRoot"></section>
+      </main>
+    </div>
+
+    <dialog class="modal" id="recordModal">
+      <form method="dialog" class="modal-content" id="modalForm">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow" id="modalEyebrow">Action</p>
+            <h2 id="modalTitle">New record</h2>
+          </div>
+          <button class="icon-button" value="cancel" type="button" id="closeModalButton">x</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-actions">
+          <button class="ghost-button" value="cancel" type="button" id="cancelModalButton">Cancel</button>
+          <button class="primary-button" value="default" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

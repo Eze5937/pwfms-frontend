@@ -1,0 +1,84 @@
+# PWFMS Frontend
+
+Deployable static frontend for the Pure Sachet Water Factory Management System.
+
+## What It Connects To
+
+This frontend talks to the backend API:
+
+```text
+http://localhost:4000
+```
+
+For Render, use your deployed backend URL:
+
+```text
+https://your-pwfms-backend.onrender.com
+```
+
+You can paste the backend URL on the login screen.
+
+## Demo Login
+
+```text
+admin / 1234
+warehouse / 1234
+sales / 1234
+operator / 1234
+```
+
+## Local Preview
+
+From this folder:
+
+```bash
+python -m http.server 8800
+```
+
+Then open:
+
+```text
+http://localhost:8800
+```
+
+## Deploy On Netlify
+
+1. Push this folder to GitHub.
+2. Create a Netlify site from GitHub.
+3. Set publish directory to:
+
+```text
+outputs/pwfms-frontend
+```
+
+4. No build command is needed.
+
+## Deploy On Render Static Site
+
+1. Create **New Static Site**.
+2. Connect GitHub repo.
+3. Set root directory to:
+
+```text
+outputs/pwfms-frontend
+```
+
+4. Build command:
+
+```text
+echo static
+```
+
+5. Publish directory:
+
+```text
+.
+```
+
+## Optional Hardcoded API URL
+
+Edit `config.js`:
+
+```js
+window.PWFMS_API_URL = "https://your-pwfms-backend.onrender.com";
+```
