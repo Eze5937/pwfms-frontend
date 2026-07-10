@@ -18,6 +18,14 @@ https://your-pwfms-backend.onrender.com
 
 You can paste the backend URL on the login screen.
 
+Deploy the backend update first, then redeploy this frontend. The frontend expects these backend routes:
+
+```text
+GET /sales-return-requests
+PATCH /sales-return-requests/:id/confirm
+GET /reports/daily-sales
+```
+
 ## Demo Login
 
 ```text
@@ -82,3 +90,10 @@ Edit `config.js`:
 ```js
 window.PWFMS_API_URL = "https://your-pwfms-backend.onrender.com";
 ```
+
+## Latest Role Rules
+
+- Admin can monitor every module and view daily sales.
+- Sales manager sees sales/order work and daily sales, not raw material operations.
+- Warehouse manager sees inventory, raw materials, production receipts, order fulfillment, and return confirmations.
+- Machine operator sees raw material requests/returns and production only.

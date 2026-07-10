@@ -13,7 +13,7 @@ const roles = {
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", roles: ["admin", "warehouse_manager", "sales_manager", "machine_operator"] },
-  { id: "inventory", label: "Inventory", roles: ["admin", "warehouse_manager", "sales_manager", "machine_operator"] },
+  { id: "inventory", label: "Inventory", roles: ["admin", "warehouse_manager", "machine_operator"] },
   { id: "materials", label: "Raw Materials", roles: ["admin", "warehouse_manager", "machine_operator"] },
   { id: "production", label: "Production", roles: ["admin", "warehouse_manager", "machine_operator"] },
   { id: "orders", label: "Sales Orders", roles: ["admin", "warehouse_manager", "sales_manager"] },
@@ -173,8 +173,10 @@ async function loadCommon(force = false) {
     users: () => request("/users"),
     audit: () => request("/audit-logs"),
     materialRequests: () => request("/material-requests"),
+    returnRequests: () => request("/sales-return-requests"),
   };
   if (["materials"].includes(currentView)) needs.add("materialRequests");
+  if (["orders"].includes(currentView)) needs.add("returnRequests");
   for (const key of needs) {
     if (force || !cache[key]) cache[key] = await loaders[key]();
   }
@@ -182,29 +184,43 @@ async function loadCommon(force = false) {
 
 function renderDashboard() {
   const data = cache.dashboard;
+  const kpis = [
+    kpi("Finished stock", fmt(data.kpis.finishedGoodsStock), "Bags in warehouse"),
+  ];
+  if (user.role !== "sales_manager") {
+    kpis.push(kpi("Pending raw requests", data.kpis.pendingMaterialRequests, "Awaiting release"));
+    kpis.push(kpi("Production receipts", data.kpis.pendingProductionReceipts, "Awaiting warehouse"));
+  }
+  if (user.role !== "machine_operator") {
+    kpis.push(kpi("Pending sales orders", data.kpis.pendingSalesOrders, "Awaiting warehouse"));
+    kpis.push(kpi("Return confirmations", data.kpis.pendingReturnRequests, "Awaiting warehouse"));
+  }
+  if (user.role === "admin" || user.role === "sales_manager") {
+    kpis.push(kpi("Daily sales", data.kpis.dailySales ? fmt(data.kpis.dailySales.fulfilledBags) : "0", "Bags sold today/latest day"));
+    kpis.push(kpi("Revenue", money(data.kpis.revenue), "Price is locked per fulfilled order"));
+  }
   viewRoot.innerHTML = `
     <div class="kpi-grid">
-      ${kpi("Finished stock", fmt(data.kpis.finishedGoodsStock), "Bags in warehouse")}
-      ${kpi("Pending raw requests", data.kpis.pendingMaterialRequests, "Awaiting release")}
-      ${kpi("Pending sales orders", data.kpis.pendingSalesOrders, "Awaiting warehouse")}
-      ${kpi("Revenue", money(data.kpis.revenue), "Fulfilled sales")}
+      ${kpis.join("")}
     </div>
     <div class="content-grid">
       <section class="panel">
         <div class="panel-header"><h2>Operations Queue</h2><span class="badge info">${roles[user.role]}</span></div>
         <div class="status-list">
-          ${statusItem("Raw material requests", `${data.alerts.pendingMaterialRequests.length} pending`, data.alerts.pendingMaterialRequests.length ? "warn" : "ok")}
-          ${statusItem("Production receipts", `${data.alerts.pendingProductionReceipts.length} waiting`, data.alerts.pendingProductionReceipts.length ? "warn" : "ok")}
-          ${statusItem("Sales orders", `${data.alerts.pendingSalesOrders.length} pending`, data.alerts.pendingSalesOrders.length ? "warn" : "ok")}
-          ${statusItem("Low raw materials", `${data.alerts.lowRawMaterials.length} items`, data.alerts.lowRawMaterials.length ? "bad" : "ok")}
+          ${user.role !== "sales_manager" ? statusItem("Raw material requests", `${data.alerts.pendingMaterialRequests.length} pending`, data.alerts.pendingMaterialRequests.length ? "warn" : "ok") : ""}
+          ${user.role !== "sales_manager" ? statusItem("Production receipts", `${data.alerts.pendingProductionReceipts.length} waiting`, data.alerts.pendingProductionReceipts.length ? "warn" : "ok") : ""}
+          ${user.role !== "machine_operator" ? statusItem("Sales orders", `${data.alerts.pendingSalesOrders.length} pending`, data.alerts.pendingSalesOrders.length ? "warn" : "ok") : ""}
+          ${user.role !== "machine_operator" ? statusItem("Return confirmations", `${data.alerts.pendingReturnRequests.length} pending`, data.alerts.pendingReturnRequests.length ? "warn" : "ok") : ""}
+          ${user.role !== "sales_manager" ? statusItem("Low raw materials", `${data.alerts.lowRawMaterials.length} items`, data.alerts.lowRawMaterials.length ? "bad" : "ok") : ""}
         </div>
       </section>
       <section class="panel">
-        <div class="panel-header"><h2>Backend Connection</h2><span class="badge ok">Live</span></div>
+        <div class="panel-header"><h2>${user.role === "admin" ? "Daily Sales" : "Backend Connection"}</h2><span class="badge ok">Live</span></div>
         <div class="status-list">
-          ${statusItem("API", apiBase, "info")}
-          ${statusItem("Session", `${user.name} signed in`, "ok")}
-          ${statusItem("Role", roles[user.role] || user.role, "info")}
+          ${user.role === "admin" ? data.dailySales.slice(0, 5).map((day) => statusItem(day.date, `${fmt(day.fulfilledBags)} bags - ${money(day.revenue)} - ${day.orders} order(s)`, "info")).join("") : ""}
+          ${user.role !== "admin" ? statusItem("API", apiBase, "info") : ""}
+          ${user.role !== "admin" ? statusItem("Session", `${user.name} signed in`, "ok") : ""}
+          ${user.role !== "admin" ? statusItem("Role", roles[user.role] || user.role, "info") : ""}
         </div>
       </section>
     </div>
@@ -246,13 +262,18 @@ function renderProduction() {
 
 function renderOrders() {
   const orders = cache.orders.orders;
+  const returnRequests = cache.returnRequests.returnRequests;
   const actions = [
     canRole("sales_manager") ? `<button class="primary-button" onclick="openModal('salesOrder')">Raise order</button>` : "",
     canRole("warehouse_manager", "admin") ? `<button class="primary-button" onclick="openModal('fulfillOrder')">Fulfill order</button>` : "",
     canRole("sales_manager") ? `<button class="ghost-button" onclick="openModal('salesReturn')">Record return/damage</button>` : "",
+    canRole("warehouse_manager", "admin") ? `<button class="ghost-button" onclick="openModal('confirmReturn')">Confirm return</button>` : "",
     canRole("warehouse_manager", "admin") ? `<button class="ghost-button" onclick="openModal('warehouseDamage')">Warehouse damage</button>` : "",
   ].join("");
-  viewRoot.innerHTML = tablePanel("Sales orders", actions, ["ID", "Source", "Customer / Driver", "Ordered", "Fulfilled", "Returned", "Damaged", "Destroyed", "Status"], orders.map((o) => [`#${o.id}`, labelSource(o.source), o.customerName, fmt(o.quantityOrdered), fmt(o.quantityFulfilled), fmt(o.returnedQuantity), fmt(o.damagedQuantity), fmt(o.destroyedQuantity), statusBadge(o.status)]));
+  viewRoot.innerHTML = `
+    ${tablePanel("Sales orders", actions, ["ID", "Source", "Customer / Driver", "Ordered", "Fulfilled", "Unit Price", "Sales Total", "Returned", "Damaged", "Destroyed", "Status"], orders.map((o) => [`#${o.id}`, labelSource(o.source), o.customerName, fmt(o.quantityOrdered), fmt(o.quantityFulfilled), o.unitPrice ? money(o.unitPrice) : "-", money(o.salesTotal || 0), fmt(o.returnedQuantity), fmt(o.damagedQuantity), fmt(o.destroyedQuantity), statusBadge(o.status)]))}
+    ${tablePanel("Return confirmations", "", ["ID", "Order", "Raised By", "Good Returns", "Damaged", "Destroyed", "Status"], returnRequests.map((r) => [`#${r.id}`, `#${r.orderId} - ${escapeHtml(r.order?.customerName || "")}`, r.raisedBy?.name || "-", fmt(r.returnedQuantity), fmt(r.damagedQuantity), fmt(r.destroyedQuantity), statusBadge(r.status)]))}
+  `;
 }
 
 function renderPrices() {
@@ -284,13 +305,29 @@ function primaryActionLabel() {
   return "Admin action";
 }
 
-function openPrimaryAction() {
+async function openPrimaryAction() {
   const actions = {
     machine_operator: "materialRequest",
     sales_manager: "salesOrder",
     warehouse_manager: "releaseMaterial",
     admin: "prices",
   };
+  if (user.role === "warehouse_manager") {
+    cache.materials ||= await request("/raw-materials");
+    cache.materialRequests ||= await request("/material-requests");
+    cache.orders ||= await request("/sales-orders");
+    cache.returnRequests ||= await request("/sales-return-requests");
+  }
+  if (user.role === "sales_manager") {
+    cache.orders ||= await request("/sales-orders");
+  }
+  if (user.role === "machine_operator") {
+    cache.materials ||= await request("/raw-materials");
+    cache.materialRequests ||= await request("/material-requests");
+  }
+  if (user.role === "admin") {
+    cache.prices ||= await request("/settings/prices");
+  }
   openModal(actions[user.role]);
 }
 
@@ -325,6 +362,7 @@ function modalConfigs() {
   const requests = cache.materialRequests?.requests || [];
   const batches = cache.production?.batches || [];
   const orders = cache.orders?.orders || [];
+  const returnRequests = cache.returnRequests?.returnRequests || [];
   return {
     materialInflow: {
       title: "Record raw material inflow",
@@ -379,6 +417,12 @@ function modalConfigs() {
       eyebrow: "Sales Manager",
       body: form([select("orderId", "Fulfilled order", orderOptions(orders.filter((o) => o.status === "fulfilled"))), input("returnedQuantity", "Good returns", "number", "0"), input("damagedQuantity", "Damaged bags", "number", "0"), input("destroyedQuantity", "Destroyed linkages", "number", "0")]),
       submit: (v) => request(`/sales-orders/${v.orderId}/returns`, { method: "PATCH", body: { returnedQuantity: Number(v.returnedQuantity), damagedQuantity: Number(v.damagedQuantity), destroyedQuantity: Number(v.destroyedQuantity) } }),
+    },
+    confirmReturn: {
+      title: "Confirm sales return",
+      eyebrow: "Warehouse",
+      body: form([select("returnRequestId", "Pending return request", returnRequestOptions(returnRequests.filter((r) => r.status === "pending")))]),
+      submit: (v) => request(`/sales-return-requests/${v.returnRequestId}/confirm`, { method: "PATCH" }),
     },
     warehouseDamage: {
       title: "Record warehouse damage",
@@ -437,6 +481,10 @@ function batchOptions(items) {
 
 function orderOptions(items) {
   return items.map((o) => `<option value="${o.id}">#${o.id} - ${escapeHtml(o.customerName)} (${fmt(o.quantityOrdered)})</option>`).join("");
+}
+
+function returnRequestOptions(items) {
+  return items.map((r) => `<option value="${r.id}">#${r.id} - Order #${r.orderId} (${fmt(r.returnedQuantity)} returns)</option>`).join("");
 }
 
 function userOptions(items) {
