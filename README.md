@@ -7,16 +7,24 @@ Deployable static frontend for the Pure Sachet Water Factory Management System.
 This frontend talks to the backend API:
 
 ```text
-http://localhost:4000
+https://pwfms-realbackend.onrender.com
 ```
 
-For Render, use your deployed backend URL:
+Your deployed backend URL is:
 
 ```text
-https://your-pwfms-backend.onrender.com
+https://pwfms-realbackend.onrender.com
 ```
 
 You can paste the backend URL on the login screen.
+
+If the login screen still shows `http://localhost:4000`, replace it with:
+
+```text
+https://pwfms-realbackend.onrender.com
+```
+
+The browser remembers the last API URL you used.
 
 Deploy the backend update first, then redeploy this frontend. The frontend expects these backend routes:
 
