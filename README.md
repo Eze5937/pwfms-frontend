@@ -21,9 +21,11 @@ You can paste the backend URL on the login screen.
 Deploy the backend update first, then redeploy this frontend. The frontend expects these backend routes:
 
 ```text
-GET /sales-return-requests
-PATCH /sales-return-requests/:id/confirm
+PATCH /sales-orders/:id/cancel
+PATCH /sales-orders/:id/close-dispatch
+PATCH /sales-orders/:id/credit-payment
 GET /reports/daily-sales
+GET /reports/user-activity
 ```
 
 ## Demo Login
@@ -95,5 +97,19 @@ window.PWFMS_API_URL = "https://your-pwfms-backend.onrender.com";
 
 - Admin can monitor every module and view daily sales.
 - Sales manager sees sales/order work and daily sales, not raw material operations.
-- Warehouse manager sees inventory, raw materials, production receipts, order fulfillment, and return confirmations.
+- Warehouse manager sees inventory, raw materials, production receipts, and order fulfillment.
 - Machine operator sees raw material requests/returns and production only.
+
+## Dispatch Driver Flow
+
+1. Sales manager raises a dispatch driver order.
+2. Warehouse manager fulfills the order, which releases bags to the driver.
+3. The order becomes `dispatched`, not sold.
+4. At day end, sales manager closes the driver report with:
+   - Cash sold bags
+   - Credit sold bags
+   - Returned bags
+   - Damaged bags
+   - Destroyed/linkage bags
+5. The system updates warehouse stock, cash sales, credit sales, and outstanding credit.
+6. Later credit collection is recorded using **Redeem credit**.
